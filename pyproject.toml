@@ -8,6 +8,7 @@ dependencies = [
     "chromadb>=1.5.9",
     "docx2txt>=0.10",
     "faiss-cpu>=1.16.1",
+    "fastapi>=0.168.5",
     "jq>=1.13.0",
     "langchain>=1.7.1",
     "langchain-community>=0.4.2",
@@ -29,6 +30,7 @@ dependencies = [
     "sentence-transformers>=6.3.0",
     "tiktoken>=0.14.0",
     "unstructured>=0.27.40",
+    "uvicorn[standard]>=0.58.0",
     "wikipedia>=1.4.0",
 ]
 

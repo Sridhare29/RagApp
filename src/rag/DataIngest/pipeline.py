@@ -12,6 +12,33 @@ Flow:
   5. retrieve- for a question, find the 4 chunks most similar in meaning
   6. answer  - send question + chunks to the LLM and print its reply
 
+  Word files
+   ↓
+Load documents                 ← You know this
+   ↓
+Split into chunks              ← You know this
+   ↓
+Create embeddings              ← Convert chunks into numbers for searching
+   ↓
+Store in FAISS                 ← Keep a searchable index in memory
+   ↓
+Find relevant chunks           ← Search using your question
+   ↓
+Ask Ollama                     ← Give it the question and relevant chunks
+   ↓
+Answer
+
+
+Which function does what?
+Function	Simple meaning
+load_documents()	Read the Word files.
+build_vectorstore()	Split the text, create embeddings and build the FAISS index.
+build_chain()	Prepare the prompt and choose Ollama or Groq.
+answer()	Find relevant chunks and ask the model to answer.
+chat()	Let you keep asking questions.
+main()	Start everything in the correct order.
+
+
 The LLM is Groq (cloud) if GROQ_API_KEY is set, otherwise a local Ollama model
 (requires `ollama pull llama3.2`). Ollama must be running.
 
@@ -109,13 +136,35 @@ def build_chain():
     return PROMPT | llm | StrOutputParser()
 
 
-def answer(question: str, vectorstore: FAISS, chain, k: int = 4) -> str:
-    """Steps 5-6: find the k most relevant chunks, then ask the LLM."""
+def active_llm() -> tuple[str, str]:
+    """Which provider and model build_chain() will use."""
+    if os.getenv("GROQ_API_KEY"):
+        return "groq", GROQ_MODEL
+    return "ollama", OLLAMA_MODEL
+
+
+def answer_with_sources(
+    question: str, vectorstore: FAISS, chain, k: int = 4
+) -> tuple[str, list[str]]:
+    """Steps 5-6: find the k most relevant chunks, then ask the LLM.
+
+    Returns the answer and the file names the chunks came from.
+    """
     retriever = vectorstore.as_retriever(search_kwargs={"k": k})
-    context = format_docs(retriever.invoke(question))
-    return chain.invoke(
-        {"context": context, "question": question, "today": date.today().isoformat()}
+    docs = retriever.invoke(question)
+    text = chain.invoke(
+        {
+            "context": format_docs(docs),
+            "question": question,
+            "today": date.today().isoformat(),
+        }
     )
+    sources = list(dict.fromkeys(d.metadata.get("source", "") for d in docs))
+    return text, [s for s in sources if s]
+
+
+def answer(question: str, vectorstore: FAISS, chain, k: int = 4) -> str:
+    return answer_with_sources(question, vectorstore, chain, k)[0]
 
 
 def chat(vectorstore: FAISS, chain) -> None:
